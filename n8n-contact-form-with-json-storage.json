@@ -1,0 +1,96 @@
+{
+  "name": "Contact Form Handler - With JSON Storage",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contact-form",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "Contact Form Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "contact-form"
+    },
+    {
+      "parameters": {
+        "fileName": "=lead_{{ $now.format('yyyy-MM-dd_HH-mm-ss') }}_{{ $json.email.replace('@', '_at_').replace('.', '_dot_') }}.json",
+        "dataPropertyName": "json",
+        "options": {
+          "filePath": "/var/www/leads/"
+        }
+      },
+      "id": "write-file-node",
+      "name": "Save Lead to JSON File",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process and structure the lead data for JSON storage\nconst leadData = {\n  id: `${Date.now()}_${Math.floor(Math.random() * 1000)}`,\n  name: $input.first().json.name || 'Unknown',\n  email: $input.first().json.email || 'no-email@example.com',\n  phone: $input.first().json.phone || null,\n  company: $input.first().json.company || null,\n  \n  // Lead categorization\n  source_type: 'website',\n  source_details: {\n    projectType: $input.first().json.projectType || 'Not specified',\n    projectDetails: $input.first().json.projectDetails || 'No details provided',\n    userAgent: $input.first().json.userAgent || 'Unknown',\n    timestamp: $input.first().json.timestamp || new Date().toISOString(),\n    source: $input.first().json.source || 'homepage',\n    form_page: 'contact-form',\n    ip_address: $input.first().json.clientIP || 'Unknown'\n  },\n  \n  // Lead qualification\n  status: 'new',\n  priority: 'medium',\n  lead_score: 0,\n  \n  // Business context (can be enhanced later)\n  industry: null,\n  company_size: null,\n  estimated_value: null,\n  budget_range: null,\n  timeline: $input.first().json.timeline || null,\n  \n  // Tracking\n  assigned_to: null,\n  created_at: new Date().toISOString(),\n  updated_at: new Date().toISOString(),\n  last_contact_at: null,\n  \n  // Additional data\n  notes: `Lead from website contact form. Project: ${$input.first().json.projectType || 'Not specified'}`,\n  tags: ['website-form', 'new-lead', $input.first().json.projectType || 'unspecified'],\n  custom_fields: {\n    original_form_data: $input.first().json,\n    processing_timestamp: new Date().toISOString(),\n    workflow_version: '1.0'\n  }\n};\n\n// Convert to JSON string for file writing\nreturn {\n  json: JSON.stringify(leadData, null, 2)\n};"
+      },
+      "id": "process-data-node",
+      "name": "Process Lead Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [350, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": true,\n  \"message\": \"Contact form received and saved successfully\",\n  \"timestamp\": \"{{ $now.format('yyyy-MM-dd HH:mm:ss') }}\",\n  \"leadId\": \"{{ $('Process Lead Data').first().json.id }}\"\n}",
+        "options": {}
+      },
+      "id": "response-node",
+      "name": "Send Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Contact Form Webhook": {
+      "main": [
+        [
+          {
+            "node": "Process Lead Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Lead Data": {
+      "main": [
+        [
+          {
+            "node": "Save Lead to JSON File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Lead to JSON File": {
+      "main": [
+        [
+          {
+            "node": "Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "versionId": "1.0.0"
+}
